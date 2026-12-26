@@ -69,7 +69,7 @@ std::unordered_multimap<FName, KeybindData> all_keybinds{};
  * @param params The input params.
  * @return True if to block the key event.
  */
-bool handle_key_event(UGbxEnhancedPlayerInput* self, FInputKeyParams* params) {
+bool handle_key_event(UGbxEnhancedPlayerInput* self, const FInputKeyParams* params) {
     // Check we have a matching keybind
     const auto equal_range = all_keybinds.equal_range(params->Key.KeyName);
     const auto with_matching_key = std::ranges::subrange(equal_range.first, equal_range.second);
@@ -99,7 +99,7 @@ bool handle_key_event(UGbxEnhancedPlayerInput* self, FInputKeyParams* params) {
     // This seems a a bit wrong but does seem to work, even on controller
     static auto show_mouse_cursor =
         validate_type<ZBoolProperty>(pc_class->find_prop(L"bShowMouseCursor"_fn));
-    auto is_in_menu = player_controller->get<ZBoolProperty>(show_mouse_cursor);
+    const auto is_in_menu = player_controller->get<ZBoolProperty>(show_mouse_cursor);
     if (is_in_menu) {
         return false;
     }
@@ -118,7 +118,7 @@ bool handle_key_event(UGbxEnhancedPlayerInput* self, FInputKeyParams* params) {
 
     const auto safe_run_callback = [&should_block](auto lambda) {
         try {
-            auto ret = lambda();
+            const auto ret = lambda();
             if (pyunrealsdk::hooks::is_block_sentinel(ret)) {
                 should_block = true;
             }
@@ -140,9 +140,9 @@ bool handle_key_event(UGbxEnhancedPlayerInput* self, FInputKeyParams* params) {
             }
 
             safe_run_callback(
-                [&bind, &event_as_enum]() { return bind.second.callback(event_as_enum); });
+                [&bind, &event_as_enum] { return bind.second.callback(event_as_enum); });
         } else if (bind.second.event.value() == input_event) {
-            safe_run_callback([&bind]() { return bind.second.callback(); });
+            safe_run_callback([&bind] { return bind.second.callback(); });
         }
     }
 
@@ -172,9 +172,9 @@ uintptr_t playerinput_inputkey_hook(UGbxEnhancedPlayerInput* self, FInputKeyPara
 PYBIND11_MODULE(keybinds, m) {
     const auto idx =
         unrealsdk::config::get_int<size_t>("oak2_keybinds.input_key_vf_index").value_or(85);
-    auto func_ptr = unrealsdk::unreal::find_class(L"GbxEnhancedPlayerInput")
-                        ->ClassDefaultObject()
-                        ->vftable[idx];
+    const auto func_ptr = unrealsdk::unreal::find_class(L"GbxEnhancedPlayerInput")
+                              ->ClassDefaultObject()
+                              ->vftable[idx];
 
     // This function is has previously been slow to unpack. We might be ok now, because we're
     // delayed until console's ready, which also has a slow detour, but might as well still use this
@@ -244,7 +244,7 @@ PYBIND11_MODULE(keybinds, m) {
         "    key: The key to remove all keybinds of.\n");
 
     m.def(
-        "_deregister_all", []() { all_keybinds.clear(); },
+        "_deregister_all", [] { all_keybinds.clear(); },
         "Deregisters all keybinds.\n"
         "\n"
         "Not intended for regular use, only exists for recovery during debugging, in case\n"
